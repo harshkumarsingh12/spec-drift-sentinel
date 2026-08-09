@@ -62,6 +62,9 @@ function readTestSource(root: string, testFile: string): string | null {
   return readFileSync(resolve(root, matches[0]), 'utf8');
 }
 
+const DIFF_HEADER_PATH = /^(?:\+\+\+ b\/|--- a\/)(.+)$/;
+const DIFF_GIT_HEADER = /^diff --git a\/(.+?) b\/(.+)$/;
+
 /**
  * Did this change touch the specification?
  *
@@ -69,16 +72,30 @@ function readTestSource(root: string, testFile: string): string | null {
  * touch the spec file, nothing in this change can have authorised new
  * behaviour — whatever the model believes about which criterion is "related".
  *
+ * Header paths are matched exactly, not by substring. An earlier version used
+ * `.includes(needle)`, which a header like `+++ b/docs/spec/PRD.md` or
+ * `+++ b/spec/PRD.md.bak` would also satisfy — a file that merely contains
+ * the spec's path in its own path, without being the spec, must not count as
+ * the spec changing.
+ *
  * Only diff headers are inspected, so a criterion merely quoted in a code
  * comment or a test fixture does not count as the spec changing.
  */
 export function specWasChanged(diff: string, specFile: string): boolean {
   const needle = specFile.split('\\').join('/');
 
-  return diff
-    .split('\n')
-    .filter((line) => /^(diff --git |\+{3} |-{3} )/.test(line))
-    .some((line) => line.split('\\').join('/').includes(needle));
+  for (const rawLine of diff.split('\n')) {
+    // Strip a trailing \r — see the matching note in changedFilesFromDiff.
+    const line = (rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine).split('\\').join('/');
+
+    const header = DIFF_HEADER_PATH.exec(line);
+    if (header?.[1] === needle) return true;
+
+    const gitHeader = DIFF_GIT_HEADER.exec(line);
+    if (gitHeader && (gitHeader[1] === needle || gitHeader[2] === needle)) return true;
+  }
+
+  return false;
 }
 
 export async function runClassify(

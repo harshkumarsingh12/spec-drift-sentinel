@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { findCriterion, findVerdict } from '@/lib/data';
+import { findCriterion, findLatestEntry } from '@/lib/data';
 import DecisionButtons from './DecisionButtons';
 
 /**
@@ -40,13 +40,28 @@ export default async function DiffViewerPage({
 }) {
   const { verdictId } = await params;
 
-  const verdict = findVerdict(verdictId);
+  // Read the raw audit entry, not the trimmed Verdict shape — the page needs
+  // humanDecision to decide whether Approve/Reject should even be offered,
+  // and a diff viewer that shows live buttons on an already-ratified verdict
+  // is worse than showing none at all.
+  const verdict = findLatestEntry(verdictId);
 
   if (!verdict) {
     notFound();
   }
 
   const criterion = findCriterion(verdict.acId);
+
+  // Actionable means: an authorised change, still pending, that actually has
+  // a proposal — AND whose citation still resolves. A criterion can be
+  // renamed or removed from the spec after a verdict was classified; if that
+  // happens, there is nothing left to ratify, whatever the stored verdict
+  // once said.
+  const isActionable =
+    verdict.kind === 'intentional_change' &&
+    verdict.humanDecision === 'pending' &&
+    Boolean(verdict.proposedDiff) &&
+    Boolean(criterion);
 
   return (
     <div className="shell">
@@ -82,6 +97,14 @@ export default async function DiffViewerPage({
                 {criterion.sourceFile}:{criterion.line}
               </p>
             </div>
+          ) : verdict.acId ? (
+            <p
+              className="small"
+              style={{ color: 'var(--danger)', margin: 0 }}
+            >
+              {verdict.acId} was cited at classification time but no longer exists in the
+              specification. Nothing authorises this change now.
+            </p>
           ) : (
             <p
               className="small"
@@ -116,9 +139,23 @@ export default async function DiffViewerPage({
         </p>
       </div>
 
-      {verdict.proposedDiff && (
-        <DecisionButtons verdictId={verdict.id} />
+      {verdict.humanDecision !== 'pending' && (
+        <div
+          className="panel"
+          data-testid="decision-status"
+          style={{
+            borderColor:
+              verdict.humanDecision === 'approved' ? 'var(--ok)' : 'var(--danger)',
+          }}
+        >
+          <p style={{ margin: 0 }}>
+            {verdict.humanDecision === 'approved' ? 'Approved' : 'Rejected'} by{' '}
+            <strong>{verdict.decidedBy}</strong> at {verdict.timestamp}
+          </p>
+        </div>
       )}
+
+      {isActionable && <DecisionButtons verdictId={verdict.verdictId} />}
     </div>
   );
 }

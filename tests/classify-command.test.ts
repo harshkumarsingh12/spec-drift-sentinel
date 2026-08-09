@@ -202,6 +202,22 @@ describe('specWasChanged', () => {
   test('reports false for an empty diff', () => {
     assert.equal(specWasChanged('', 'spec/PRD.md'), false);
   });
+
+  test('does not match a file whose path merely contains the spec path', () => {
+    // A substring check would let a backup, a copy under docs/, or a stray
+    // "PRD.md" fragment count as the real spec changing. Exact match only.
+    assert.equal(specWasChanged('+++ b/spec/PRD.md.bak', 'spec/PRD.md'), false);
+    assert.equal(specWasChanged('+++ b/docs/spec/PRD.md', 'spec/PRD.md'), false);
+    assert.equal(specWasChanged('+++ b/archive/spec/PRD.md.orig', 'spec/PRD.md'), false);
+  });
+
+  test('tolerates a trailing carriage return from a CRLF-saved diff', () => {
+    assert.equal(specWasChanged('+++ b/spec/PRD.md\r\n', 'spec/PRD.md'), true);
+  });
+
+  test('recognises a diff --git header even without +++/--- lines', () => {
+    assert.equal(specWasChanged('diff --git a/spec/PRD.md b/spec/PRD.md', 'spec/PRD.md'), true);
+  });
 });
 
 describe('no spec change means no authorisation', () => {

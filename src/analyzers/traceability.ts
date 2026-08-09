@@ -26,22 +26,42 @@ const AC_BULLET = /^\s*[-*+]\s+(AC-\d+)\s*[::-]?\s*(.*)$/;
 const COVERS_ANNOTATION = /@covers\s+(AC-\d+)/g;
 
 /**
+ * True when a `/` at this position most likely opens a regex literal rather
+ * than being a division operator, judged by the last significant character
+ * already scanned. Standard heuristic: a regex can follow an operator,
+ * punctuation, or the start of the source, but not an identifier, number,
+ * or closing `)`/`]` — those mean the previous token was a value, so `/`
+ * is dividing it.
+ */
+function regexLikelyAt(lastSignificant: string): boolean {
+  if (lastSignificant === '') return true;
+  return !/[A-Za-z0-9_$)\]]/.test(lastSignificant);
+}
+
+/**
  * The comment text of a source file — `//` line comments and `/* … *\/`
- * block comments (including `/**` JSDoc) — with string and template literal
- * contents stripped out.
+ * block comments (including `/**` JSDoc) — with string, template literal and
+ * regex literal contents stripped out.
  *
  * `coveredIds` scans only this, not the raw source, so a `@covers AC-n`
  * mentioned inside a test fixture string is not mistaken for a real
- * annotation. Not a full parser — deliberately so: it tracks only quote and
- * comment delimiters, which is enough to get comments-vs-strings right
- * without a language toolchain dependency. It does not special-case regex
- * literals; none of this codebase's regexes contain a `//` or `/*` run, so
- * plain `/` characters inside them fall through as ordinary code untouched.
+ * annotation. Not a full parser — deliberately so: it tracks only quote,
+ * comment and regex delimiters, which is enough to get comments-vs-code
+ * right without a language toolchain dependency.
+ *
+ * Regex literals matter here because they can contain quote characters (a
+ * character class like `['"]`, as this repo's own import-parsing regexes
+ * do). Treating that quote as a string opener silently swallows the rest of
+ * the file as one giant "string" — dropping every `@covers` after it. The
+ * `regexLikelyAt` heuristic is the standard division-vs-regex disambiguation
+ * used by lightweight JS tokenizers; it is not a full parser, but it is
+ * enough to stop a stray quote from eating a file.
  */
 export function extractComments(source: string): string {
   let out = '';
   let i = 0;
   const n = source.length;
+  let lastSignificant = '';
 
   while (i < n) {
     const ch = source[i];
@@ -52,6 +72,7 @@ export function extractComments(source: string): string {
       const stop = end === -1 ? n : end;
       out += source.slice(i, stop) + '\n';
       i = stop;
+      lastSignificant = '\n';
       continue;
     }
 
@@ -60,6 +81,7 @@ export function extractComments(source: string): string {
       const stop = end === -1 ? n : end + 2;
       out += source.slice(i, stop) + '\n';
       i = stop;
+      lastSignificant = '/';
       continue;
     }
 
@@ -77,9 +99,43 @@ export function extractComments(source: string): string {
         }
         i++;
       }
+      lastSignificant = quote;
       continue;
     }
 
+    if (ch === '/' && regexLikelyAt(lastSignificant)) {
+      let j = i + 1;
+      let inClass = false;
+      let closed = false;
+
+      while (j < n) {
+        const c = source[j];
+        if (c === '\\') {
+          j += 2;
+          continue;
+        }
+        if (c === '\n') break; // an unescaped newline means this was not a regex
+        if (c === '[') inClass = true;
+        else if (c === ']') inClass = false;
+        else if (c === '/' && !inClass) {
+          closed = true;
+          j++;
+          break;
+        }
+        j++;
+      }
+
+      if (closed) {
+        while (j < n && /[a-zA-Z]/.test(source[j] ?? '')) j++;
+        i = j;
+        lastSignificant = '/';
+        continue;
+      }
+      // Not actually a regex (e.g. an unmatched '/') — fall through and
+      // treat it as an ordinary character below.
+    }
+
+    if (!/\s/.test(ch ?? '')) lastSignificant = ch ?? '';
     i++;
   }
 
@@ -203,7 +259,12 @@ const DIFF_OLD_FILE = /^--- a\/(.+)$/;
 export function changedFilesFromDiff(diff: string): string[] {
   const files = new Set<string>();
 
-  for (const line of diff.split('\n')) {
+  // Strip a trailing \r before matching. A CRLF-saved diff — what
+  // `git diff HEAD > file.diff` writes in PowerShell, the platform this repo
+  // is developed on — leaves \r on every line, and neither `.` nor `$`
+  // matches it, so an un-normalised diff line matches nothing at all.
+  for (const rawLine of diff.split('\n')) {
+    const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
     const added = DIFF_NEW_FILE.exec(line);
     if (added?.[1]) {
       files.add(added[1].split('\\').join('/'));

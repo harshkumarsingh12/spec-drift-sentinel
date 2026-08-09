@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
 import type { AcceptanceCriterion, AuditEntry, TraceabilityRow, Verdict } from './types';
 
 /**
@@ -18,8 +19,14 @@ import type { AcceptanceCriterion, AuditEntry, TraceabilityRow, Verdict } from '
 /** Repo root, one level up from the Next.js app's cwd. */
 const REPO_ROOT = resolve(process.cwd(), '..');
 
-const AUDIT_LOG_PATH = join(REPO_ROOT, '.sentinel', 'audit.jsonl');
+export const AUDIT_LOG_PATH = join(REPO_ROOT, '.sentinel', 'audit.jsonl');
 const SPEC_PATH = join(REPO_ROOT, 'spec', 'PRD.md');
+
+/** Mirrors src/audit/log.ts's hashDiff — see that file for why this is a log, not a subsystem. */
+export function hashDiff(diff: string | null): string | null {
+  if (diff === null) return null;
+  return createHash('sha256').update(diff).digest('hex').slice(0, 12);
+}
 
 // ---------------------------------------------------------------------------
 // Audit log
@@ -172,10 +179,21 @@ const COVERS_ANNOTATION = /@covers\s+(AC-\d+)/g;
  * mentioned in a test fixture string must not register here either, or the
  * dashboard's matrix would disagree with `sentinel trace`.
  */
+/**
+ * True when a `/` at this position most likely opens a regex literal rather
+ * than dividing. Kept in sync with src/analyzers/traceability.ts's identical
+ * helper — see that file for the rationale.
+ */
+function regexLikelyAt(lastSignificant: string): boolean {
+  if (lastSignificant === '') return true;
+  return !/[A-Za-z0-9_$)\]]/.test(lastSignificant);
+}
+
 function extractComments(source: string): string {
   let out = '';
   let i = 0;
   const n = source.length;
+  let lastSignificant = '';
 
   while (i < n) {
     const ch = source[i];
@@ -186,6 +204,7 @@ function extractComments(source: string): string {
       const stop = end === -1 ? n : end;
       out += source.slice(i, stop) + '\n';
       i = stop;
+      lastSignificant = '\n';
       continue;
     }
 
@@ -194,6 +213,7 @@ function extractComments(source: string): string {
       const stop = end === -1 ? n : end + 2;
       out += source.slice(i, stop) + '\n';
       i = stop;
+      lastSignificant = '/';
       continue;
     }
 
@@ -211,9 +231,41 @@ function extractComments(source: string): string {
         }
         i++;
       }
+      lastSignificant = quote;
       continue;
     }
 
+    if (ch === '/' && regexLikelyAt(lastSignificant)) {
+      let j = i + 1;
+      let inClass = false;
+      let closed = false;
+
+      while (j < n) {
+        const c = source[j];
+        if (c === '\\') {
+          j += 2;
+          continue;
+        }
+        if (c === '\n') break;
+        if (c === '[') inClass = true;
+        else if (c === ']') inClass = false;
+        else if (c === '/' && !inClass) {
+          closed = true;
+          j++;
+          break;
+        }
+        j++;
+      }
+
+      if (closed) {
+        while (j < n && /[a-zA-Z]/.test(source[j] ?? '')) j++;
+        i = j;
+        lastSignificant = '/';
+        continue;
+      }
+    }
+
+    if (!/\s/.test(ch ?? '')) lastSignificant = ch ?? '';
     i++;
   }
 

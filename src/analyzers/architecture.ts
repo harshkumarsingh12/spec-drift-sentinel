@@ -11,8 +11,21 @@ import type { ArchitectureViolation, DependencyRule } from '../types.js';
  * of the product and the safety net if the agent layer runs late.
  */
 
-const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts'];
-const SKIP_DIRECTORIES = new Set(['node_modules', 'dist', '.git', '.next', 'build', 'coverage']);
+// Kept in sync with web/lib/data.ts's duplicated scanner — see that file's
+// header comment. fixture-app/server.mjs carries real @covers annotations;
+// missing .mjs here made `sentinel diff`/`sentinel trace` blind to it while
+// the dashboard could still see it, so the two surfaces disagreed.
+const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts', '.mjs', '.cjs'];
+const SKIP_DIRECTORIES = new Set([
+  'node_modules',
+  'dist',
+  '.git',
+  '.next',
+  'build',
+  'coverage',
+  'playwright-report',
+  'test-results',
+]);
 
 /**
  * Minimal glob support: `**` spans path separators, `*` does not.
