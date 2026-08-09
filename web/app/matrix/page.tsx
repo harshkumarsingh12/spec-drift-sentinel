@@ -83,7 +83,7 @@ export default function MatrixPage() {
             {traceability.map((row) => {
               const { text, nothing } = coveredByText(row);
               return (
-                <tr key={row.acId} data-testid="matrix-row">
+                <tr key={row.acId} data-testid="matrix-row" data-ac-id={row.acId}>
                   <td className="matrix-ac">{row.acId}</td>
                   <td>
                     <span className={`matrix-criterion ${row.status}`}>

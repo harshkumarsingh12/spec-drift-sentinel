@@ -2,6 +2,16 @@ import { test, expect } from '@playwright/test';
 import { getAuditLog, getTraceability } from '../lib/data';
 
 /**
+ * `filter({ hasText: 'AC-1' })` is a substring match — it also matches "AC-10",
+ * which this suite did not have to worry about until AC-10 was added. Select
+ * by the row's own `data-ac-id` attribute instead, which is an exact identity,
+ * not a text search.
+ */
+function matrixRowFor(page: import('@playwright/test').Page, acId: string) {
+  return page.locator(`[data-testid="matrix-row"][data-ac-id="${acId}"]`);
+}
+
+/**
  * @covers AC-4
  *
  * The matrix makes spec rot visible; the timeline is the audit trail a judge
@@ -32,7 +42,7 @@ test.describe('traceability matrix', () => {
     await page.goto('/matrix');
 
     for (const row of rows) {
-      const matrixRow = page.getByTestId('matrix-row').filter({ hasText: row.acId });
+      const matrixRow = matrixRowFor(page, row.acId);
       await expect(matrixRow).toContainText(row.status);
     }
   });
@@ -72,7 +82,7 @@ test.describe('traceability matrix', () => {
     const coveringFile = covered.testFiles[0] ?? covered.coveredBy[0];
 
     await page.goto('/matrix');
-    const matrixRow = page.getByTestId('matrix-row').filter({ hasText: covered.acId });
+    const matrixRow = matrixRowFor(page, covered.acId);
     await expect(matrixRow).toContainText(coveringFile!);
   });
 
