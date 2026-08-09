@@ -14,9 +14,18 @@ const STORAGE_KEY = 'sentinel.reviewerName';
  *
  * The name is remembered in localStorage purely for convenience across
  * verdicts in the same browser. It is not trust — the server does its own
- * validation of whatever is sent.
+ * validation of whatever is sent, including rejecting a second approval from
+ * the same name (`firstApprovedBy`) even if this client-side check is bypassed
+ * entirely, e.g. by calling the API directly.
  */
-export default function DecisionButtons({ verdictId }: { verdictId: string }) {
+export default function DecisionButtons({
+  verdictId,
+  firstApprovedBy,
+}: {
+  verdictId: string;
+  /** The first approver's name, when this verdict has one approval and needs a second. */
+  firstApprovedBy: string | null;
+}) {
   const [reviewerName, setReviewerName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +34,11 @@ export default function DecisionButtons({ verdictId }: { verdictId: string }) {
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if (saved) setReviewerName(saved);
   }, []);
+
+  const isSameAsFirstApprover =
+    firstApprovedBy !== null &&
+    reviewerName.trim().length > 0 &&
+    reviewerName.trim().toLowerCase() === firstApprovedBy.trim().toLowerCase();
 
   async function decide(decision: 'approved' | 'rejected') {
     const name = reviewerName.trim();
@@ -78,6 +92,20 @@ export default function DecisionButtons({ verdictId }: { verdictId: string }) {
           className="input"
         />
       </div>
+
+      {firstApprovedBy && (
+        <p className="small muted" style={{ margin: 0 }} data-testid="first-approver-note">
+          Already approved by <strong>{firstApprovedBy}</strong>. A different person must give the
+          second approval.
+        </p>
+      )}
+
+      {isSameAsFirstApprover && (
+        <p className="small" style={{ color: 'var(--warn)', margin: 0 }} data-testid="same-approver-warning">
+          You already approved this. A second, different person is required — the server will
+          reject this if you continue.
+        </p>
+      )}
 
       {error && (
         <p className="small" data-testid="decision-error" style={{ color: 'var(--danger)', margin: 0 }}>

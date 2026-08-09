@@ -214,14 +214,23 @@ const { verdict: lowConfidence } = await runClassify(
 );
 console.log(`  intentional_change ${lowConfidence.id}  (pending — low confidence)`);
 
-// A verdict a reviewer already ratified in an earlier session: classify once
-// (pending), then append the human decision the same way the dashboard does.
+// A verdict two reviewers already ratified in an earlier session: classify
+// once (pending), then append both approval rows the same way the decision
+// API does — approving a proposed change is this product's single
+// highest-risk action, so it always takes two distinct people. Seeding the
+// full two-row trail here, rather than jumping straight to "approved", means
+// the timeline shows a complete real example without anyone triggering it
+// live first, and it is a state the real API can actually produce.
 const { verdict: alreadyApproved } = await runClassify(
   options(THRESHOLD_DIFF, THRESHOLD_FAILURE, true),
   scripted(THRESHOLD_REPLY, THRESHOLD_PROPOSAL),
 );
-appendEntry(entryFromVerdict(alreadyApproved, 'approved', 'demo-reviewer'), absoluteLogPath);
-console.log(`  intentional_change ${alreadyApproved.id}  (approved)`);
+appendEntry(
+  entryFromVerdict(alreadyApproved, 'awaiting_second_approval', 'demo-reviewer-1'),
+  absoluteLogPath,
+);
+appendEntry(entryFromVerdict(alreadyApproved, 'approved', 'demo-reviewer-2'), absoluteLogPath);
+console.log(`  intentional_change ${alreadyApproved.id}  (approved by two distinct reviewers)`);
 
 const { verdict: alreadyRejected } = await runClassify(
   options(FORMATTING_DIFF, FORMATTING_FAILURE, true),
@@ -229,5 +238,19 @@ const { verdict: alreadyRejected } = await runClassify(
 );
 appendEntry(entryFromVerdict(alreadyRejected, 'rejected', 'demo-reviewer'), absoluteLogPath);
 console.log(`  intentional_change ${alreadyRejected.id}  (rejected)`);
+
+// A verdict with exactly one approval so far, mid-flight in the two-approver
+// flow — so the dashboard shows this state without a judge having to trigger
+// it live first. Approving a proposed change is the highest-risk action in
+// this product; it is the one action that requires two distinct people.
+const { verdict: awaitingSecond } = await runClassify(
+  options(THRESHOLD_DIFF, THRESHOLD_FAILURE, true),
+  scripted(THRESHOLD_REPLY, THRESHOLD_PROPOSAL),
+);
+appendEntry(
+  entryFromVerdict(awaitingSecond, 'awaiting_second_approval', 'demo-reviewer'),
+  absoluteLogPath,
+);
+console.log(`  intentional_change ${awaitingSecond.id}  (awaiting a second, different approver)`);
 
 console.log('Done.');

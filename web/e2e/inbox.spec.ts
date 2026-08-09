@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { getPendingVerdicts } from '../lib/data';
+import { getActionableVerdicts, getPendingVerdicts } from '../lib/data';
 
 /**
  * @covers AC-1
@@ -16,11 +16,16 @@ import { getPendingVerdicts } from '../lib/data';
  */
 
 test.describe('drift inbox', () => {
-  test('lists pending verdicts', async ({ page }) => {
-    const pending = getPendingVerdicts();
+  test('lists every actionable verdict, including ones awaiting a second approval', async ({
+    page,
+  }) => {
+    // The inbox renders getActionableVerdicts() (pending + awaiting_second_approval),
+    // a superset of getPendingVerdicts() — a verdict one approval away from
+    // ratified is still something a reviewer must act on.
+    const actionable = getActionableVerdicts();
     await page.goto('/inbox');
     await expect(page.getByRole('heading', { name: 'Drift inbox' })).toBeVisible();
-    await expect(page.getByTestId('verdict-row')).toHaveCount(pending.length);
+    await expect(page.getByTestId('verdict-row')).toHaveCount(actionable.length);
   });
 
   test('distinguishes regressions from authorised changes', async ({ page }) => {

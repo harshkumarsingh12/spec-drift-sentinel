@@ -22,6 +22,20 @@ function decisionBadgeClass(decision: AuditEntry['humanDecision']): string {
   return 'badge badge-warn';
 }
 
+/** Underscored enum values are honest but ugly — a readable label for the same state. */
+function decisionLabel(decision: AuditEntry['humanDecision']): string {
+  if (decision === 'awaiting_second_approval') return 'awaiting 2nd approval';
+  return decision;
+}
+
+/** Who a row's `decidedBy` actually is, worded for what that row represents. */
+function decidedByVerb(decision: AuditEntry['humanDecision']): string {
+  if (decision === 'awaiting_second_approval') return 'first approved by';
+  if (decision === 'approved') return 'second approved by';
+  if (decision === 'rejected') return 'rejected by';
+  return 'decided by';
+}
+
 /** The circular node that sits on the rail. */
 function StatusNode({ decision }: { decision: AuditEntry['humanDecision'] }) {
   if (decision === 'approved') {
@@ -44,7 +58,18 @@ function StatusNode({ decision }: { decision: AuditEntry['humanDecision'] }) {
       </div>
     );
   }
-  // pending — muted with a gear/dot
+  if (decision === 'awaiting_second_approval') {
+    // Half-filled — one approval down, one to go.
+    return (
+      <div className="timeline-node warn" aria-label="awaiting a second approval">
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+          <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M7 1a6 6 0 0 1 0 12z" fill="currentColor" />
+        </svg>
+      </div>
+    );
+  }
+  // pending — muted with a dot
   return (
     <div className="timeline-node muted" aria-label="pending">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
@@ -97,7 +122,7 @@ export default function TimelinePage() {
               <div className="timeline-card-header">
                 <div className="row" style={{ flexWrap: 'wrap', gap: '6px' }}>
                   <span className={decisionBadgeClass(entry.humanDecision)}>
-                    {entry.humanDecision}
+                    {decisionLabel(entry.humanDecision)}
                   </span>
                   <span className="badge badge-muted mono">
                     {entry.acId ?? 'no AC'}
@@ -125,7 +150,7 @@ export default function TimelinePage() {
                   <>
                     <span className="timeline-footer-sep">·</span>
                     <span>
-                      {'ratified by '}
+                      {`${decidedByVerb(entry.humanDecision)} `}
                       <span className="mono">{entry.decidedBy}</span>
                     </span>
                   </>

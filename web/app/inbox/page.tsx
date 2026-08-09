@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { getPendingVerdicts } from '@/lib/data';
+import { getActionableVerdicts } from '@/lib/data';
+import type { ActionableVerdict } from '@/lib/data';
 import type { Verdict } from '@/lib/types';
 
 // Reads .sentinel/audit.jsonl at request time — must not be prerendered, or a
@@ -31,9 +32,10 @@ function KindBadge({ kind }: { kind: Verdict['kind'] }) {
   );
 }
 
-function VerdictRow({ verdict }: { verdict: Verdict }) {
+function VerdictRow({ verdict }: { verdict: ActionableVerdict }) {
   const actionable = verdict.kind === 'intentional_change';
   const lowConfidence = actionable && verdict.confidence < 0.6;
+  const awaitingSecond = verdict.humanDecision === 'awaiting_second_approval';
 
   const body = (
     <div className="panel" data-testid="verdict-row">
@@ -50,6 +52,11 @@ function VerdictRow({ verdict }: { verdict: Verdict }) {
               low confidence {Math.round(verdict.confidence * 100)}%
             </span>
           )}
+          {awaitingSecond && (
+            <span className="badge badge-warn" data-testid="awaiting-second-approval">
+              1 of 2 · needs a second approver
+            </span>
+          )}
         </div>
         <span className="small muted mono">{verdict.id}</span>
       </div>
@@ -61,6 +68,13 @@ function VerdictRow({ verdict }: { verdict: Verdict }) {
       <p className="small muted" style={{ margin: '10px 0 0' }}>
         {verdict.reasoning}
       </p>
+
+      {awaitingSecond && (
+        <p className="small" style={{ margin: '10px 0 0', color: 'var(--warn)' }}>
+          Approved by <strong>{verdict.firstApprovedBy}</strong> — a second, different approver is
+          required before this is ratified.
+        </p>
+      )}
 
       {!actionable && (
         <p className="small" style={{ margin: '10px 0 0', color: 'var(--danger)' }}>
@@ -81,7 +95,7 @@ function VerdictRow({ verdict }: { verdict: Verdict }) {
 }
 
 export default function InboxPage() {
-  const pendingVerdicts = getPendingVerdicts();
+  const pendingVerdicts = getActionableVerdicts();
 
   if (pendingVerdicts.length === 0) {
     return (

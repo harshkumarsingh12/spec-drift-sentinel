@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
-import type { AcceptanceCriterion, AuditEntry, TraceabilityRow, Verdict } from './types';
+import type { AcceptanceCriterion, AuditEntry, HumanDecision, TraceabilityRow, Verdict } from './types';
 
 /**
  * Real data access for the dashboard.
@@ -85,6 +85,36 @@ export function getPendingVerdicts(): Verdict[] {
   return latestByVerdict(readAuditLog())
     .filter((entry) => entry.humanDecision === 'pending')
     .map(toVerdict);
+}
+
+/** A verdict plus the ratification state the inbox needs to render it correctly. */
+export interface ActionableVerdict extends Verdict {
+  humanDecision: HumanDecision;
+  /**
+   * The first approver's name, when this verdict has one approval and needs a
+   * second, different person. Null otherwise. Approving a proposed change is
+   * this product's single highest-risk action, so it is the only decision
+   * that requires two distinct people — see the decision route for the
+   * enforcement.
+   */
+  firstApprovedBy: string | null;
+}
+
+/**
+ * Every verdict still awaiting a *complete* human decision — `pending` or
+ * `awaiting_second_approval`. Both need to appear in the inbox: a verdict one
+ * approval away from ratified is still something a reviewer must act on.
+ */
+export function getActionableVerdicts(): ActionableVerdict[] {
+  return latestByVerdict(readAuditLog())
+    .filter(
+      (entry) => entry.humanDecision === 'pending' || entry.humanDecision === 'awaiting_second_approval',
+    )
+    .map((entry) => ({
+      ...toVerdict(entry),
+      humanDecision: entry.humanDecision,
+      firstApprovedBy: entry.humanDecision === 'awaiting_second_approval' ? entry.decidedBy : null,
+    }));
 }
 
 /** The latest raw row for a verdict, humanDecision and all — used by the decision API. */

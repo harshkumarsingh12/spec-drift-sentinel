@@ -2,6 +2,16 @@ import { test, expect } from '@playwright/test';
 import { getAuditLog, getTraceability } from '../lib/data';
 
 /**
+ * `filter({ hasText: 'AC-1' })` is a substring match — it also matches "AC-10",
+ * which this suite did not have to worry about until AC-10 was added. Select
+ * by the row's own `data-ac-id` attribute instead, which is an exact identity,
+ * not a text search.
+ */
+function matrixRowFor(page: import('@playwright/test').Page, acId: string) {
+  return page.locator(`[data-testid="matrix-row"][data-ac-id="${acId}"]`);
+}
+
+/**
  * @covers AC-4
  *
  * The matrix makes spec rot visible; the timeline is the audit trail a judge
@@ -32,7 +42,7 @@ test.describe('traceability matrix', () => {
     await page.goto('/matrix');
 
     for (const row of rows) {
-      const matrixRow = page.getByTestId('matrix-row').filter({ hasText: row.acId });
+      const matrixRow = matrixRowFor(page, row.acId);
       await expect(matrixRow).toContainText(row.status);
     }
   });
@@ -72,7 +82,7 @@ test.describe('traceability matrix', () => {
     const coveringFile = covered.testFiles[0] ?? covered.coveredBy[0];
 
     await page.goto('/matrix');
-    const matrixRow = page.getByTestId('matrix-row').filter({ hasText: covered.acId });
+    const matrixRow = matrixRowFor(page, covered.acId);
     await expect(matrixRow).toContainText(coveringFile!);
   });
 
@@ -117,9 +127,16 @@ test.describe('audit timeline', () => {
     expect(all).toContain('rejected');
   });
 
-  test('records who ratified a decision', async ({ page }) => {
+  test('records who decided each entry, worded for what that row represents', async ({ page }) => {
+    // Approving is the one action requiring two distinct people, so the log
+    // distinguishes the first approval from the second rather than using one
+    // generic "ratified by" for both — this is the audit trail's answer to
+    // "who approved and when, for both approvals."
     await page.goto('/timeline');
-    await expect(page.getByText(/ratified by/).first()).toBeVisible();
+    const all = (await page.getByTestId('timeline-entry').allTextContents()).join(' ');
+    expect(all).toMatch(/first approved by/);
+    expect(all).toMatch(/second approved by/);
+    expect(all).toMatch(/rejected by/);
   });
 
   test('orders newest first', async ({ page }) => {

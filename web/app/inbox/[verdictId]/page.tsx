@@ -52,14 +52,18 @@ export default async function DiffViewerPage({
 
   const criterion = findCriterion(verdict.acId);
 
-  // Actionable means: an authorised change, still pending, that actually has
-  // a proposal — AND whose citation still resolves. A criterion can be
-  // renamed or removed from the spec after a verdict was classified; if that
-  // happens, there is nothing left to ratify, whatever the stored verdict
-  // once said.
+  const isTerminal = verdict.humanDecision === 'approved' || verdict.humanDecision === 'rejected';
+  const awaitingSecond = verdict.humanDecision === 'awaiting_second_approval';
+
+  // Actionable means: an authorised change, not yet finally decided, that
+  // actually has a proposal — AND whose citation still resolves. A criterion
+  // can be renamed or removed from the spec after a verdict was classified;
+  // if that happens, there is nothing left to ratify, whatever the stored
+  // verdict once said. `awaiting_second_approval` is still actionable: a
+  // second, different person can complete the approval or reject it outright.
   const isActionable =
     verdict.kind === 'intentional_change' &&
-    verdict.humanDecision === 'pending' &&
+    !isTerminal &&
     Boolean(verdict.proposedDiff) &&
     Boolean(criterion);
 
@@ -139,7 +143,7 @@ export default async function DiffViewerPage({
         </p>
       </div>
 
-      {verdict.humanDecision !== 'pending' && (
+      {isTerminal && (
         <div
           className="panel"
           data-testid="decision-status"
@@ -155,7 +159,21 @@ export default async function DiffViewerPage({
         </div>
       )}
 
-      {isActionable && <DecisionButtons verdictId={verdict.verdictId} />}
+      {awaitingSecond && (
+        <div className="panel" data-testid="awaiting-second-approval" style={{ borderColor: 'var(--warn)' }}>
+          <p style={{ margin: 0 }}>
+            1 of 2 approvals recorded — approved by <strong>{verdict.decidedBy}</strong> at{' '}
+            {verdict.timestamp}. Approving a proposed change requires a second, different person.
+          </p>
+        </div>
+      )}
+
+      {isActionable && (
+        <DecisionButtons
+          verdictId={verdict.verdictId}
+          firstApprovedBy={awaitingSecond ? verdict.decidedBy : null}
+        />
+      )}
     </div>
   );
 }
