@@ -515,11 +515,36 @@ pre {
   background: #fff;
 }
 
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /*
  * Approve and Reject are styled identically on purpose. Making Approve the
  * visually obvious default nudges reviewers into rubber-stamping, which is the
  * exact behaviour this product exists to prevent.
  */
+
+.input {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.input:disabled {
+  opacity: 0.6;
+}
 
 /* Matrix ------------------------------------------------------------------ */
 

@@ -101,6 +101,30 @@ describe('extractComments', () => {
     assert.match(out, /apostrophe/);
     assert.doesNotMatch(out, /value/);
   });
+
+  test('a quote inside a regex character class does not open a phantom string', () => {
+    // This is the exact shape of architecture.ts's own IMPORT_PATTERNS regex.
+    // Before the regex-literal fix, the quote after ['"] was read as opening
+    // a string that never closes, silently discarding every comment after it.
+    const source = [
+      "const RE = /['\"]([^'\"]+)['\"]/;",
+      '/** @covers AC-3 */',
+      'export function real() {}',
+    ].join('\n');
+    assert.deepEqual(coveredIds(source), ['AC-3']);
+  });
+
+  test('distinguishes a regex literal from a division expression', () => {
+    // `a / b` must not be mistaken for the start of a regex — if it were, the
+    // scanner would hunt for a closing "/" across the rest of the file.
+    const source = ['const ratio = a / b;', '/** @covers AC-4 */'].join('\n');
+    assert.deepEqual(coveredIds(source), ['AC-4']);
+  });
+
+  test('skips a regex literal containing an escaped slash', () => {
+    const source = ['const RE = /a\\/b/;', '/** @covers AC-6 */'].join('\n');
+    assert.deepEqual(coveredIds(source), ['AC-6']);
+  });
 });
 
 describe('coveredIds', () => {
@@ -205,6 +229,17 @@ describe('changedFilesFromDiff', () => {
   test('returns nothing for a diff with no file headers', () => {
     assert.deepEqual(changedFilesFromDiff(''), []);
     assert.deepEqual(changedFilesFromDiff('just some prose, not a diff'), []);
+  });
+
+  test('tolerates a CRLF-saved diff', () => {
+    // `git diff HEAD > file.diff` in PowerShell — the platform this repo is
+    // developed on — writes CRLF. Before stripping \r, this returned [].
+    const diff = [
+      'diff --git a/src/checkout.ts b/src/checkout.ts',
+      '--- a/src/checkout.ts',
+      '+++ b/src/checkout.ts',
+    ].join('\r\n');
+    assert.deepEqual(changedFilesFromDiff(diff), ['src/checkout.ts']);
   });
 });
 

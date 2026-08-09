@@ -30,16 +30,23 @@ test.describe('drift inbox', () => {
     expect(kinds).toContain('intentional change');
   });
 
-  test('a regression offers no route to approving anything', async ({ page }) => {
+  test('every regression offers no route to approving anything', async ({ page }) => {
     await page.goto('/inbox');
 
     const regression = page
       .getByTestId('verdict-row')
       .filter({ has: page.getByTestId('verdict-kind').filter({ hasText: 'regression' }) });
 
-    await expect(regression.first()).toContainText('Not actionable');
-    // Wrapping it in a link would imply there is something to ratify.
-    await expect(regression.locator('xpath=ancestor::a')).toHaveCount(0);
+    // Real seed data may contain more than one regression — check all of
+    // them, not just the first, so a second regression rendered as
+    // actionable would not slip past this test.
+    const count = await regression.count();
+    expect(count).toBeGreaterThan(0);
+    for (let i = 0; i < count; i++) {
+      await expect(regression.nth(i)).toContainText('Not actionable');
+      // Wrapping it in a link would imply there is something to ratify.
+      await expect(regression.nth(i).locator('xpath=ancestor::a')).toHaveCount(0);
+    }
   });
 
   test('an authorised change links through to its proposal', async ({ page }) => {
