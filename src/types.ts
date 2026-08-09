@@ -56,7 +56,17 @@ export interface Verdict {
   createdAt: string;
 }
 
-export type HumanDecision = 'pending' | 'approved' | 'rejected';
+/**
+ * @covers AC-10
+ *
+ * `awaiting_second_approval` sits between `pending` and `approved`: exactly one
+ * distinct approval has been recorded for this verdict, and it behaves like
+ * `pending` everywhere that matters — nothing is applied, CI stays red. It
+ * exists only for approving a proposed change, the single highest-risk action
+ * in this product. Rejecting stays one-step: blocking a change needs no
+ * consensus, only authorising one does.
+ */
+export type HumanDecision = 'pending' | 'awaiting_second_approval' | 'approved' | 'rejected';
 
 /** One append-only row in the audit log. */
 export interface AuditEntry {
@@ -74,7 +84,15 @@ export interface AuditEntry {
   /** Full diff text, or null. The only place this is persisted — the dashboard reads it from here. */
   proposedDiff: string | null;
   humanDecision: HumanDecision;
-  /** Who ratified it. null while pending. */
+  /**
+   * Who made *this* decision. On a `pending` row this is null. On an
+   * `awaiting_second_approval` row it is the first approver — which doubles
+   * as the same-person check for the second approval, since the current row
+   * for a verdict in that state names exactly the person to reject a repeat
+   * approval from. On a terminal `approved`/`rejected` row it is whoever
+   * closed it out. Two rows for one verdict is the whole audit trail for a
+   * two-approver decision: no second field needed to name both people.
+   */
   decidedBy: string | null;
   timestamp: string;
 }

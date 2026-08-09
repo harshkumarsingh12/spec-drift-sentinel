@@ -712,6 +712,12 @@ pre {
   color: var(--muted);
 }
 
+.timeline-node.warn {
+  background: var(--panel-raised);
+  color: var(--warn);
+  box-shadow: 0 0 0 3px var(--warn-bg);
+}
+
 /* Card */
 .timeline-card {
   flex: 1;

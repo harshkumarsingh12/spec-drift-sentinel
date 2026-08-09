@@ -117,9 +117,16 @@ test.describe('audit timeline', () => {
     expect(all).toContain('rejected');
   });
 
-  test('records who ratified a decision', async ({ page }) => {
+  test('records who decided each entry, worded for what that row represents', async ({ page }) => {
+    // Approving is the one action requiring two distinct people, so the log
+    // distinguishes the first approval from the second rather than using one
+    // generic "ratified by" for both — this is the audit trail's answer to
+    // "who approved and when, for both approvals."
     await page.goto('/timeline');
-    await expect(page.getByText(/ratified by/).first()).toBeVisible();
+    const all = (await page.getByTestId('timeline-entry').allTextContents()).join(' ');
+    expect(all).toMatch(/first approved by/);
+    expect(all).toMatch(/second approved by/);
+    expect(all).toMatch(/rejected by/);
   });
 
   test('orders newest first', async ({ page }) => {

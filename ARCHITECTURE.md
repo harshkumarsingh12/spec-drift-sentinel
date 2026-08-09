@@ -107,6 +107,10 @@ These are enforced in code and covered by tests, not merely intended:
 4. No code path writes a proposed diff to a test file. Application happens only after an
    explicit human decision.
 5. Deterministic checks run with no API key configured (AC-6).
+6. **Approving a proposed change requires two distinct people, enforced in the API regardless
+   of the UI** (`web/app/api/verdicts/[verdictId]/decision/route.ts`, AC-10). Rejecting stays a
+   one-step action from any non-terminal state — blocking a change needs no consensus, only
+   authorising one does. See "Round 2" in the README for the full state machine.
 
 ### Why property 2 exists
 

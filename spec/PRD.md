@@ -78,6 +78,19 @@ With no provider key configured, the deterministic checks (`arch`, `trace`, `aud
 must still run and report correctly. Only classification and proposal require a provider, and
 their absence must produce a clear message naming the environment variables to set.
 
+### AC-10: Approving a proposed change requires two distinct people
+
+Approving a proposed test update is the single highest-risk action this system can take —
+it is the moment a test would be rewritten on the strength of an AI's classification. It
+must require two distinct human approvers, not one person acting twice. Rejecting a
+proposal carries no equivalent risk and remains a one-step action available to any single
+reviewer, from either the initial or the one-approval state.
+
+The two-approval requirement must be enforced by the backend, not merely presented by the
+UI: a client calling the decision endpoint directly, bypassing any interface, must still be
+refused a second approval from the same identity. The audit log must record who gave each
+of the two approvals and when, as two distinct entries — not a single entry naming both.
+
 ---
 
 ## Fixture application

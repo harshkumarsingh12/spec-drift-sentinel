@@ -37,7 +37,9 @@ export interface Verdict {
   createdAt: string;
 }
 
-export type HumanDecision = 'pending' | 'approved' | 'rejected';
+/** See src/types.ts for the full rationale — `awaiting_second_approval` sits
+ * between `pending` and `approved` and behaves like `pending` everywhere. */
+export type HumanDecision = 'pending' | 'awaiting_second_approval' | 'approved' | 'rejected';
 
 export interface AuditEntry {
   verdictId: string;

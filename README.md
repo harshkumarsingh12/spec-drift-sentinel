@@ -509,6 +509,74 @@ Expect `intentional_change` citing AC-7, a proposed test diff carrying
 
 ---
 
+## Round 2 — two-approver ratification (AC-10)
+
+**Approving a proposed test update is the single highest-risk action this system takes** — the
+moment a test would be rewritten on the strength of an AI's classification. It now requires
+**two distinct people**, enforced entirely in `web/app/api/verdicts/[verdictId]/decision/route.ts`
+— not the UI, so calling the endpoint directly and skipping the dashboard does not let a single
+approval through.
+
+```
+pending
+  ├─ reject (anyone)        → rejected                    [terminal]
+  └─ approve (Alice)        → awaiting_second_approval
+                                 ├─ approve (Alice again) → 409, rejected
+                                 ├─ approve (Bob)          → approved  [terminal]
+                                 └─ reject (anyone)        → rejected  [terminal]
+```
+
+Rejecting stays one-step, from any non-terminal state, regardless of kind or whether the cited
+criterion still resolves — blocking a change needs no consensus and no justification; only
+authorising one does.
+
+**No new field was needed for the audit trail.** The log is already append-only: the first
+approval writes one row (`awaiting_second_approval`, `decidedBy: Alice`), the second writes
+another (`approved`, `decidedBy: Bob`). Reading both rows for a `verdictId` *is* "who approved
+and when, for both approvals." The same-person check is equally cheap — a verdict's current
+`decidedBy` while `awaiting_second_approval` already names the one person who must not approve
+it again.
+
+**Identity is named, not authenticated.** There is no login; `reviewerName` is a required field
+the client sends and the server validates and records. Production would put a real logged-in
+user here. What is actually enforced — and load-bearing — is that the same name cannot supply
+both approvals, checked server-side regardless of what the browser shows.
+
+### Proving it
+
+```bash
+# 1. First approval does not go through
+curl -X POST http://localhost:3000/api/verdicts/<id>/decision \
+  -H 'Content-Type: application/json' \
+  -d '{"decision":"approved","reviewerName":"Alice"}'
+# => 200 {"ok":true,"status":"awaiting_second_approval"}
+
+# 2. The same person again — rejected
+curl -X POST http://localhost:3000/api/verdicts/<id>/decision \
+  -H 'Content-Type: application/json' \
+  -d '{"decision":"approved","reviewerName":"Alice"}'
+# => 409 "Alice already provided the first approval — a second, different person is required."
+
+# 3. A second, distinct person — now it goes through
+curl -X POST http://localhost:3000/api/verdicts/<id>/decision \
+  -H 'Content-Type: application/json' \
+  -d '{"decision":"approved","reviewerName":"Bob"}'
+# => 200 {"ok":true,"status":"approved"}
+
+# 4. Audit log shows both, by name and time
+npm run sentinel -- audit
+```
+
+`web/e2e/decision-api.spec.ts`'s `two-approver enforcement on approval` block runs this exact
+sequence over real HTTP — including two people racing to be the second approver concurrently,
+which the same per-verdict lock from the ratification race fix already serialises correctly.
+
+`npm run seed` (used by `web/scripts/seed-audit-log.mjs` before every dashboard test run) plants
+one verdict already sitting at `awaiting_second_approval` and one fully closed by two distinct
+reviewers, so the dashboard shows both states without anyone triggering the flow live first.
+
+---
+
 ## Development history
 
 Built in stages, backend first: the deterministic analyzer and the agent layer (classifier +
