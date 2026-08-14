@@ -1,25 +1,43 @@
 # Ownership map — keeps four people out of each other's files.
-# Replace the placeholder handles with real GitHub usernames before the build window.
 #
 # Listing an owner here auto-requests their review on PRs touching those paths.
-# It does not block anyone: any team member can still approve and merge.
+# For most paths below it does not block anyone: any team member can still approve and
+# merge, because those lines still hold unresolved placeholder handles (see TODO below)
+# and branch protection's "require review from code owners" is repo-wide, not per-path —
+# turning it on before every path resolves to a real account would make those paths
+# permanently unmergeable instead. Fill in the real handles, then uncomment.
+#
+# /spec/ is the exception: it is enforced. Branch protection now requires a code-owner
+# review before a PR touching it can merge. This closes a real bypass — previously nothing
+# stopped a developer from editing spec/PRD.md locally to match their own broken code and
+# merging it with zero review, since specWasChanged() only checks that the spec moved, not
+# who moved it or whether anyone else looked.
 
 # Shared contract — changing this affects both halves of the team.
 # Deliberately owned by everyone so nobody changes it quietly.
 /src/types.ts                       @harshkumarsingh12 @teammate-b @teammate-c @teammate-d
 
+# The spec is the arbiter for the whole product — the same "owned by everyone" treatment
+# as /src/types.ts, and the one path where that ownership is actually enforced (see above).
+# A PR author can never approve their own PR on GitHub, so listing the whole team here
+# guarantees someone other than the author signs off on any change to what "authorised"
+# means.
+/spec/                               @harshkumarsingh12 @komal-singh25 @sumedhag28 @Bhumi25-dev
+
 # A — CI/CD and the deterministic analyzer
 /.github/                           @harshkumarsingh12
 /src/analyzers/architecture.ts      @harshkumarsingh12
 
+# TODO: replace @teammate-b/@teammate-c/@teammate-d with real handles, then uncomment.
+# Left disabled deliberately — an unresolved handle here would block merges once
+# require_code_owner_reviews is on, since that setting applies repo-wide.
 # B — agent layer
-/src/agent/                         @teammate-b
-/AGENTS_AND_SKILLS.md               @teammate-b
+# /src/agent/                        @teammate-b
+# /AGENTS_AND_SKILLS.md              @teammate-b
 
 # C — dashboard: inbox and diff viewer
-/web/                               @teammate-c
+# /web/                              @teammate-c
 
-# D — spec, docs, fixture app
-/spec/                              @teammate-d
-/fixture-app/                       @teammate-d
-/ARCHITECTURE.md                    @teammate-d
+# D — docs, fixture app
+# /fixture-app/                      @teammate-d
+# /ARCHITECTURE.md                   @teammate-d
