@@ -125,3 +125,6 @@ decimal places, so a zero fee reads `0.00` rather than `0`.
 - Automatically merging, committing, or pushing anything.
 - Editing the specification on the user's behalf.
 - Any behaviour that makes a failing test pass without a human decision.
+
+<!-- verification-only edit: proving spec/ requires code-owner review; this PR is closed without merging -->
+
